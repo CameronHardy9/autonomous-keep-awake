@@ -1,22 +1,21 @@
 // Keeps an Autonomous Interactive Browser session alive while the user has been idle
-// for less than a staff-controlled time limit. While a session is open in this tab and
+// for less than a time limit set by Applitools. While a session is open in this tab and
 // the user's last activity is within the limit, clicks the inactivity modal's confirm
 // button as soon as it appears.
 //
 // A session is detected two ways, and whichever fires first wins:
-//   - page-hook.js reports the Guacamole WebSocket opening/closing, plus the session ID
+//   - page-hook.js reports the remote browser's WebSocket opening/closing, plus the session ID
 //   - the remote browser element appearing/disappearing in the DOM
 //
-// User activity mirrors the app's own rule: the app treats the user as active while
-// navigator.userActivation.isActive, which only a real pointerdown or keydown (anywhere
-// on the page) sets. Mouse moves and scrolling don't count. Our own button.click() is
+// User activity matches what the app counts: only a real pointerdown or keydown anywhere
+// on the page. Mouse moves and scrolling don't count. Our own button.click() is
 // synthetic (isTrusted false), so it never counts as activity.
 //
 // The background worker owns the timer; this script enforces it at click time.
 
 (() => {
   // The manifest matches all of *.applitools.com because Autonomous runs on several hosts
-  // (autonomous.applitools.com, <company>autonomous.applitools.com, ...). Only run on those.
+  // whose names end in autonomous.applitools.com. Only run on those.
   if (!location.hostname.endsWith('autonomous.applitools.com')) return
 
   const TAG = '__autonomousKeepAwake'

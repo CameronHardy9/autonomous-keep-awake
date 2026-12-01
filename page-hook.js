@@ -12,8 +12,8 @@
 
   const post = (type, data = {}) => window.postMessage({ [TAG]: true, type, ...data }, location.origin)
 
-  // Starting the Interactive Browser POSTs preview-execute; the response's metadata.id
-  // is a new ID for every session, so it identifies the session.
+  // Starting the Interactive Browser returns a new ID for every session, so it
+  // identifies the session.
   const nativeFetch = window.fetch
   window.fetch = function (input, init) {
     const promise = nativeFetch.apply(this, arguments)
@@ -32,8 +32,8 @@
     return promise
   }
 
-  // The remote browser is streamed over a Guacamole WebSocket (wss://exec-ws-<region>.applitools.com/guacamole).
-  // It opens when the session connects and closes when the session ends.
+  // The remote browser is streamed over a WebSocket. It opens when the session connects
+  // and closes when the session ends.
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(target, args, newTarget) {
       const ws = Reflect.construct(target, args, newTarget)

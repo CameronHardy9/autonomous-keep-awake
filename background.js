@@ -1,14 +1,19 @@
 // Owns one timer per tab. The timer counts down from the user's last activity in the
 // session (reported by content.js), so it only runs while the user is idle. The limit
-// comes from a staff-controlled remote config, fetched at the start of each session,
+// comes from a remote config set by Applitools, fetched at the start of each session,
 // so users cannot change it.
 
-// TODO: replace with the real staff-controlled config URL, and update host_permissions in manifest.json to match.
-// It must be HTTPS on an Applitools-controlled host. Expected response: { "maxSessionMinutes": <positive number> }
-const CONFIG_URL = 'https://keep-awake-config.invalid/autonomous-keep-awake.json'
+// Remote config. Keep host_permissions in manifest.json in sync with it. Expected response:
+// { "keepAwakeTimeoutMinutes": <minutes> }, where the value is an integer from MIN_MINUTES
+// to MAX_MINUTES; anything else gets FALLBACK_MINUTES.
+const CONFIG_URL = 'https://applitools.com/docs/config/extension/settings.json'
 const FALLBACK_MINUTES = 30
+const MIN_MINUTES = 0
+const MAX_MINUTES = 180
 const CONFIG_TIMEOUT_MS = 5000
 const TICK_ALARM = 'tick'
+
+const isValidLimit = (minutes) => Number.isInteger(minutes) && minutes >= MIN_MINUTES && minutes <= MAX_MINUTES
 
 async function fetchLimit() {
   try {
@@ -19,8 +24,8 @@ async function fetchLimit() {
       signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
     })
     if (res.ok) {
-      const minutes = (await res.json())?.maxSessionMinutes
-      if (Number.isFinite(minutes) && minutes > 0) return { minutes, source: 'remote' }
+      const minutes = (await res.json())?.keepAwakeTimeoutMinutes
+      if (isValidLimit(minutes)) return { minutes, source: 'remote' }
     }
   } catch {}
   return { minutes: FALLBACK_MINUTES, source: 'fallback' }

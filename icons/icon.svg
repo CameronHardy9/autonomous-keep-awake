@@ -1,8 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <!-- Autonomous 'A' (hand-traced), bare with white keyline -->
   <defs>
     <linearGradient id="logo" gradientUnits="userSpaceOnUse" x1="108" y1="40" x2="38" y2="106">
-      <!-- sampled from the Autonomous logo PNG on applitools.com/platform/autonomous -->
       <stop offset="0.2" stop-color="#2A3E67"/>
       <stop offset="0.56" stop-color="#3F5A92"/>
       <stop offset="0.8" stop-color="#5070B3"/>

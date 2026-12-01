@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Autonomous Keep Awake",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Keeps an Applitools Autonomous Interactive Browser session alive through a limited period of inactivity",
   "permissions": ["storage", "alarms"],
   "host_permissions": ["https://applitools.com/docs/config/extension/*"],

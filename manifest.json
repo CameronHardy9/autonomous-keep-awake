@@ -4,7 +4,7 @@
   "version": "1.2.0",
   "description": "Keeps an Applitools Autonomous Interactive Browser session alive through a limited period of inactivity",
   "permissions": ["storage", "alarms"],
-  "host_permissions": ["https://keep-awake-config.invalid/*"],
+  "host_permissions": ["https://applitools.com/docs/config/extension/*"],
   "background": {
     "service_worker": "background.js"
   },

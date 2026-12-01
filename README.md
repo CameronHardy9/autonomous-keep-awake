@@ -1,0 +1,75 @@
+# Autonomous Keep Awake
+
+A Chrome browser extension to extend idle session timeouts for the Applitools Autonomous Interactive Browser.
+
+## Overview
+
+The keep-awake timer only counts down when the user is idle on the tab. If the user is active, the timer stays full. This acts to only extend idle session timeout, not an overall session limit. For example, with a configured limit of 30 minutes: a user is active for 13 minutes before going idle > keep-awake timer dismisses prompts for 30 minutes > "Are you still there?" prompt appears to the user within 5 minutes of the keep-awake timer expiring > session disconnects 60 seconds later if nobody clicks "Continue" > total session time is about 44–49 minutes, depending on the timing of the "Are you still there?" prompt.
+
+The extension currently functions as such:
+
+## Core job
+
+- Clicks "Continue" on the "Are you still there?" prompt so an idle Interactive Browser session isn't disconnected.
+
+- Does this only while a session is open, the toggle is on, and the time limit hasn't run out.
+
+## Session detection
+
+- Detects a session starting or ending from whichever signal changes first: the session-start API call, the remote-browser connection, or the remote-browser element on the page.
+
+- Uses the ID returned when a session starts so each new session gets a new timer.
+
+- If the same session reconnects (for example after a dropped connection), it keeps its existing timer.
+
+- Clears the timer when the page is refreshed or the tab is closed.
+
+## Time limit
+
+- Counts down only while the user is idle, so the timer restarts whenever they interact.
+
+- Counts real clicks and key presses as activity, the same way the app does.
+
+- Treats a real click on "Continue" as activity, so it restarts the timer.
+
+- Stops clicking "Continue" once the limit is reached, so the app's normal disconnect happens.
+
+- Reads the limit (`keepAwakeTimeoutMinutes`, in minutes) from a config file set by Applitools at the start of each session. Accepts whole numbers from 0 to 180; anything else, or a failed request, falls back to 30 minutes.
+
+- Locks the limit for the whole session, with no setting in the extension to change it.
+
+## Per-tab behavior
+
+- Gives each tab its own session, timer, and badge, so several sessions can be timed at once.
+
+## Badge
+
+- Shows the minutes left on the extension icon for that tab.
+
+- Turns green above 10 minutes, yellow from 6 to 10, and red at 5 minutes and under.
+
+- Shows a red `!` when the limit is reached, until a new session starts or the page reloads.
+
+## Popup
+
+- Shows an on/off toggle, saved across browser restarts and on by default.
+
+- Shows the session status: "No active session", "N min left", or "Limit reached…".
+
+- Explains what the extension does and includes the current limit in minutes.
+
+- On any page other than the custom flow editor (checked by URL), shows only a message asking the user to go there.
+
+## Hosts and safety
+
+- Runs on `autonomous.applitools.com` and the dedicated `*autonomous.applitools.com` hosts, and stays inactive on every other site.
+
+- Only watches the page's network traffic and never changes it.
+
+- Sends no cookies with the config request and gives up on it after 5 seconds.
+
+## Install
+
+1. Open `chrome://extensions` and turn on Developer mode.
+2. Click "Load unpacked" and select this folder.
+3. Refresh any open Autonomous tabs.

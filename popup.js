@@ -49,7 +49,7 @@ async function renderSession() {
   }
 
   // A session keeps the limit it started with; otherwise show what the config gives now.
-  if (state.limitMinutes) {
+  if (state.limitMinutes != null) {
     limitMinutes = state.limitMinutes
     renderStatus()
   } else if (!configLimitRequested) {
@@ -57,7 +57,7 @@ async function renderSession() {
     chrome.runtime
       .sendMessage({ type: 'get-limit' })
       .then((limit) => {
-        if (limit?.minutes && limitMinutes === null) {
+        if (Number.isInteger(limit?.minutes) && limitMinutes === null) {
           limitMinutes = limit.minutes
           renderStatus()
         }

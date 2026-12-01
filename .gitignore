@@ -5,7 +5,7 @@
 .vscode/
 .idea/
 
-# Local Claude Code settings and notes (CLAUDE.md documents app internals; keep it out of the public repo)
+# Local Claude Code settings and notes
 .claude/settings.local.json
 CLAUDE.md
 

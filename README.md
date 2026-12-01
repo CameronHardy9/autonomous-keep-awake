@@ -71,5 +71,14 @@ The extension currently functions as such:
 ## Install
 
 1. Open `chrome://extensions` and turn on Developer mode.
-2. Click "Load unpacked" and select this folder.
+2. Click "Load unpacked" and select the `extension` folder in this repo.
 3. Refresh any open Autonomous tabs.
+
+## Development
+
+The extension is everything in `extension/`, with no build step. The rest of the repo is tests and CI.
+
+- Run the tests with Node 22.22 or later (`.nvmrc` pins 24): `npm ci`, then `npm test`.
+- Tests run on every pull request and every push to `main`.
+- A pull request that changes `extension/` must also raise `version` in `extension/manifest.json`. Check with `npm run check-version`.
+- To package for the Chrome Web Store, zip the contents of `extension/`, not the repo.

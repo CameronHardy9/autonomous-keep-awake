@@ -1,0 +1,16 @@
+{
+  "name": "autonomous-keep-awake",
+  "private": true,
+  "description": "Tests for the Autonomous Keep Awake Chrome extension. The extension itself is in extension/ and has no build step.",
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "check-version": "node scripts/check-version.js"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  }
+}

@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# Dependencies (tests only; never part of the extension)
+node_modules/
+
 # Editors
 .vscode/
 .idea/

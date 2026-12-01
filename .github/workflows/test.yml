@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_call: # the release workflow runs the tests first
 
 # Read-only token, no secrets. Uses pull_request (not pull_request_target), so pull
 # requests from forks of this public repo can't reach anything sensitive.

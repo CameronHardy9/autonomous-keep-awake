@@ -1,0 +1,68 @@
+name: Release
+
+# When main gets a manifest version that has no release yet, tag the commit
+# v<version>, and publish a GitHub release with the extension zip attached.
+on:
+  push:
+    branches: [main]
+    paths:
+      - extension/manifest.json
+      - .github/workflows/release.yml
+  workflow_dispatch: # to retry by hand from the Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job can write to the repo, and it installs no dependencies.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the manifest version
+        id: version
+        run: echo "version=$(jq -r .version extension/manifest.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing release
+        id: existing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "Release $TAG already exists. Nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build the zip
+        if: steps.existing.outputs.exists != 'true'
+        id: package
+        run: echo "zip=$(scripts/package.sh)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the release
+        if: steps.existing.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          gh release create "$TAG" "$ZIP" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            --notes "To install without the Chrome Web Store: download the zip below and unzip it, open chrome://extensions, turn on Developer mode, click \"Load unpacked\" and select the unzipped folder. Then refresh any open Autonomous tabs."

@@ -81,4 +81,8 @@ The extension is everything in `extension/`, with no build step. The rest of the
 - Run the tests with Node 22.22 or later (`.nvmrc` pins 24): `npm ci`, then `npm test`.
 - Tests run on every pull request and every push to `main`.
 - A pull request that changes `extension/` must also raise `version` in `extension/manifest.json`. Check with `npm run check-version`.
-- To package for the Chrome Web Store, zip the contents of `extension/`, not the repo.
+- `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `extension/`.
+
+## Releases
+
+When a new version in `extension/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.

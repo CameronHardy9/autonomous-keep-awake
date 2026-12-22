@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="color-scheme" content="light dark">
+    <title>Keep Awake debug log</title>
+    <style>
+      :root { --bg: #fff; --text: #1a1a1a; --muted: #666; --worker: #0b4f8a; --flag: #fde7e5; }
+      @media (prefers-color-scheme: dark) {
+        :root { --bg: #1e1e1e; --text: #e6e6e6; --muted: #9a9a9a; --worker: #7cb7ef; --flag: #4a2422; }
+      }
+      body { margin: 0; padding: 16px; font: 13px system-ui, sans-serif; background: var(--bg); color: var(--text); }
+      header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+      h1 { font-size: 16px; margin: 0 12px 0 0; }
+      p { margin: 0 0 12px; color: var(--muted); max-width: 70ch; }
+      #state { font-weight: 600; }
+      #summary { color: var(--muted); }
+      pre { margin: 0; font: 12px ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+      .worker { color: var(--worker); }
+      .flag { background: var(--flag); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Keep Awake debug log</h1>
+      <span id="state"></span>
+      <button id="toggle"></button>
+      <button id="refresh">Refresh</button>
+      <button id="copy">Copy all</button>
+      <button id="clear">Clear logs</button>
+      <span id="summary"></span>
+    </header>
+    <p>While logging is on, the extension records what it sees in Autonomous tabs (sessions, prompts, connections, timers) on this computer only. Nothing is sent anywhere. To share a log, use Copy all and paste it. Pages opened before logging was turned on start logging right away.</p>
+    <pre id="log"></pre>
+    <script src="debug-log.js"></script>
+    <script src="debug.js"></script>
+  </body>
+</html>

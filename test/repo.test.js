@@ -48,6 +48,13 @@ describe('manifest.json', () => {
     for (const file of referenced) assert.ok(existsSync(extensionFile(file)), `missing ${file}`)
   })
 
+  it('points the worker\'s importScripts only at files that exist', () => {
+    const worker = readFileSync(extensionFile(manifest.background.service_worker), 'utf8')
+    const files = [...worker.matchAll(/importScripts\(([^)]*)\)/g)].flatMap((match) => [...match[1].matchAll(/'([^']+)'/g)].map((m) => m[1]))
+    assert.ok(files.length > 0)
+    for (const file of files) assert.ok(existsSync(extensionFile(file)), `missing ${file}`)
+  })
+
   it('points popup.html only at scripts that exist', () => {
     const html = readFileSync(extensionFile(manifest.action.default_popup), 'utf8')
     const sources = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((match) => match[1])

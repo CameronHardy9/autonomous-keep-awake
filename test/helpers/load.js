@@ -6,7 +6,7 @@ import vm from 'node:vm'
 import { JSDOM, VirtualConsole } from 'jsdom'
 import { createChrome } from './chrome.js'
 
-export const EXTENSION_DIR = fileURLToPath(new URL('../../extension/', import.meta.url))
+export const EXTENSION_DIR = fileURLToPath(new URL('../../src/', import.meta.url))
 export const extensionFile = (name) => `${EXTENSION_DIR}${name}`
 const source = (name) => readFileSync(extensionFile(name), 'utf8')
 

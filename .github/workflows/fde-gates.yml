@@ -1,0 +1,25 @@
+# FDE merge gates. The checks themselves live in applitools/fde-templates and
+# run from there, so this file never needs editing.
+#
+# kind: basic is the lighter set of gates, for stacks the FDE templates don't cover yet.
+# It checks fde.yaml, the README Install section, Dependabot and secrets, but doesn't
+# build or run tests.
+name: FDE gates
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fde-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fde:
+    uses: applitools/fde-templates/.github/workflows/gates.yml@v1
+    with:
+      kind: basic

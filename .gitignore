@@ -17,3 +17,9 @@ dist/
 *.zip
 *.crx
 *.pem
+
+# FDE standards: keep env files and logs out of the repo
+.env
+.env.*
+!.env.example
+*.log

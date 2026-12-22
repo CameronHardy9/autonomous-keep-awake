@@ -74,6 +74,17 @@ The extension currently functions as such:
 
 - Sends no cookies with the config request and gives up on it after 5 seconds.
 
+## Permissions
+
+Every permission and site the extension asks for, and why. CI checks that each one in `src/manifest.json` is listed here with a reason.
+
+| Permission or site | Why the extension needs it |
+|--------------------|----------------------------|
+| `storage` | Remembers the on/off toggle, keeps each tab's session timer while the browser is open, and stores the debug log on this computer when it's turned on |
+| `alarms` | Turns the badge to `!` when a session's time limit runs out, and refreshes the minutes left on the badge once a minute |
+| `https://applitools.com/docs/config/extension/*` | Fetches the time limit set by Applitools, without sending cookies |
+| `*://*.applitools.com/*` | Runs on Autonomous pages to detect the Interactive Browser session and click "Continue" on the inactivity prompt. Dedicated Autonomous hosts can't be matched more narrowly, so the extension checks the hostname and does nothing on other Applitools sites |
+
 ## Debug log
 
 Off by default, and not linked from the extension. To capture a log while looking into a problem:

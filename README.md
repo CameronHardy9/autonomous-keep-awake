@@ -87,18 +87,18 @@ The log records what the extension sees in Autonomous tabs (sessions, prompts, c
 ## Install
 
 1. Open `chrome://extensions` and turn on Developer mode.
-2. Click "Load unpacked" and select the `extension` folder in this repo.
+2. Click "Load unpacked" and select the `src` folder in this repo.
 3. Refresh any open Autonomous tabs.
 
 ## Development
 
-The extension is everything in `extension/`, with no build step. The rest of the repo is tests and CI.
+The extension is everything in `src/`, with no build step. The rest of the repo is tests and CI.
 
 - Run the tests with Node 22.22 or later (`.nvmrc` pins 24): `npm ci`, then `npm test`.
 - Tests run on every pull request and every push to `main`.
-- A pull request that changes `extension/` must also raise `version` in `extension/manifest.json`. Check with `npm run check-version`.
-- `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `extension/`.
+- A pull request that changes `src/` must also raise `version` in `src/manifest.json`. Check with `npm run check-version`.
+- `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `src/`.
 
 ## Releases
 
-When a new version in `extension/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.
+When a new version in `src/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.

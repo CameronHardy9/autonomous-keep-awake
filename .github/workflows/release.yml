@@ -6,7 +6,7 @@ on:
   push:
     branches: [main]
     paths:
-      - extension/manifest.json
+      - src/manifest.json
       - .github/workflows/release.yml
   workflow_dispatch: # to retry by hand from the Actions tab
 
@@ -35,7 +35,7 @@ jobs:
 
       - name: Read the manifest version
         id: version
-        run: echo "version=$(jq -r .version extension/manifest.json)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(jq -r .version src/manifest.json)" >> "$GITHUB_OUTPUT"
 
       - name: Check for an existing release
         id: existing

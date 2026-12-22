@@ -1,0 +1,9 @@
+# FDE repo metadata. All eight fields are required. The Hub and catalog read this file.
+name: autonomous-keep-awake
+description: Keeps an Applitools Autonomous Interactive Browser session alive through an extended period of inactivity
+type: chrome-extension
+jira: TODO
+owner: Cameron Hardy
+backup_owner: Chris Allulis
+support: maintained
+install: See README.md, "Install".

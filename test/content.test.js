@@ -15,14 +15,23 @@ afterEach(() => {
 // Loads content.js with a fake worker that answers like background.js does. jsdom can't
 // create trusted input events, so the page's pointerdown/keydown listeners are captured
 // here and `trustedInput()` calls them with an event whose isTrusted is true.
-async function loadContent({ url = EDITOR_URL, enabled, limitMinutes = 60, answerSessionStart = true } = {}) {
+async function loadContent({ url = EDITOR_URL, enabled, debug, limitMinutes = 60, answerSessionStart = true } = {}) {
   const chrome = createChrome()
   if (enabled !== undefined) chrome.storage.local.data.enabled = enabled
+  if (debug !== undefined) chrome.storage.local.data.debug = debug
   const inputListeners = []
-  const page = loadInWindow('content.js', {
+  // content.js's timers wait here until a test runs them with runTimers().
+  const timers = new Map()
+  let nextTimer = 1
+  const page = loadInWindow(['debug-log.js', 'content.js'], {
     url,
     chrome,
     beforeRun(window) {
+      window.setTimeout = (fn, ms) => {
+        timers.set(nextTimer, { fn, ms })
+        return nextTimer++
+      }
+      window.clearTimeout = (id) => timers.delete(id)
       const addEventListener = window.addEventListener.bind(window)
       window.addEventListener = (type, listener, options) => {
         if (type === 'pointerdown' || type === 'keydown') inputListeners.push({ type, listener })
@@ -57,9 +66,21 @@ async function loadContent({ url = EDITOR_URL, enabled, limitMinutes = 60, answe
       helpers.fromPageHook('remote-browser-open')
       await flush()
     },
-    async closeSession() {
-      helpers.fromPageHook('remote-browser-close')
+    async closeSession(wasClean = true, remaining = 0) {
+      helpers.fromPageHook('remote-browser-close', { wasClean, remaining })
       await flush()
+    },
+    // This page's debug log entries, by event name.
+    debugEvents: () =>
+      Object.entries(chrome.storage.local.data)
+        .filter(([key]) => key.startsWith('debug:doc:'))
+        .flatMap(([, entries]) => entries.map((entry) => entry.ev)),
+    async showRemoteBrowser() {
+      const element = window.document.createElement('div')
+      element.className = 'guacamoleComponent guacamoleBrowser'
+      window.document.body.append(element)
+      await flush()
+      return element
     },
     async showModal() {
       const modal = window.document.createElement('div')
@@ -75,6 +96,19 @@ async function loadContent({ url = EDITOR_URL, enabled, limitMinutes = 60, answe
       await flush()
     },
     state: async () => ({ ...(await chrome.deliver({ type: 'get-state' })) }),
+    timers,
+    // Moves the clock forward and runs the timers that were waiting.
+    async runTimers() {
+      const due = [...timers.values()]
+      timers.clear()
+      clock.now += Math.max(0, ...due.map(({ ms }) => ms))
+      for (const { fn } of due) fn()
+      await flush()
+    },
+    async changePage() {
+      window.document.body.append(window.document.createElement('span'))
+      await flush()
+    },
   }
   await flush()
   return helpers
@@ -134,7 +168,7 @@ describe('session detection', () => {
     const page = await loadContent()
     await page.openSession('exec-1')
     await page.closeSession()
-    assert.deepEqual(page.sent('session-end').map((message) => ({ ...message })), [{ type: 'session-end', limitReached: false }])
+    assert.deepEqual(page.sent('session-end').map((message) => ({ ...message })), [{ type: 'session-end', limitReached: false, connectionLost: false }])
     assert.equal((await page.state()).open, false)
   })
 
@@ -158,6 +192,19 @@ describe('session detection', () => {
     page.document.body.append(browser)
     await flush()
     assert.equal(page.sent('session-start').length, 1)
+  })
+
+  it('keeps the session open while the app swaps to a new socket', async () => {
+    const page = await loadContent()
+    await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    await page.closeSession(true, 1) // the old socket closes; the new one is still live
+    await page.openSession('exec-1')
+    assert.equal((await page.state()).open, true)
+    assert.equal(page.sent('session-end').length, 0)
+    assert.equal(page.sent('session-start').length, 1)
+    await page.closeSession(false, 0)
+    assert.equal((await page.state()).connectionLost, true)
   })
 
   it('ignores messages from other windows and untagged messages', async () => {
@@ -216,6 +263,48 @@ describe('dismissing the inactivity prompt', () => {
     assert.equal((await page.state()).limitReached, true)
   })
 
+  it('clicks a prompt once while the page keeps changing', async () => {
+    const page = await loadContent()
+    await page.openSession('exec-1')
+    await page.showModal()
+    await page.changePage()
+    await page.changePage()
+    assert.equal(page.clicks.length, 1)
+  })
+
+  it('clicks again if the prompt is still there 5 seconds later, even on a quiet page', async () => {
+    const page = await loadContent()
+    await page.openSession('exec-1')
+    await page.showModal()
+    assert.deepEqual([...page.timers.values()].map(({ ms }) => ms), [5000])
+    await page.runTimers()
+    assert.equal(page.clicks.length, 2)
+    await page.runTimers()
+    assert.equal(page.clicks.length, 3)
+  })
+
+  it('stops once the prompt is gone, and clicks the next prompt right away', async () => {
+    const page = await loadContent()
+    await page.openSession('exec-1')
+    const modal = await page.showModal()
+    modal.remove()
+    await flush()
+    await page.runTimers()
+    assert.equal(page.clicks.length, 1)
+    await page.showModal()
+    assert.equal(page.clicks.length, 2)
+  })
+
+  it('doesn\'t retry once the limit has run out', async () => {
+    const page = await loadContent({ limitMinutes: 30 })
+    await page.openSession('exec-1')
+    page.clock.now += 30 * MINUTE - 1000
+    await page.showModal()
+    await page.runTimers()
+    assert.equal(page.clicks.length, 1)
+    assert.equal((await page.state()).limitReached, true)
+  })
+
   it('never clicks with a limit of 0', async () => {
     const page = await loadContent({ limitMinutes: 0 })
     await page.openSession('exec-1')
@@ -228,10 +317,62 @@ describe('dismissing the inactivity prompt', () => {
     await page.openSession('exec-1')
     page.clock.now += 31 * MINUTE
     await page.closeSession()
-    assert.deepEqual(page.sent('session-end').map((message) => ({ ...message })), [{ type: 'session-end', limitReached: true }])
+    assert.deepEqual(page.sent('session-end').map((message) => ({ ...message })), [{ type: 'session-end', limitReached: true, connectionLost: false }])
     assert.equal((await page.state()).limitReached, true)
     await page.openSession('exec-2')
     assert.equal((await page.state()).limitReached, false)
+  })
+})
+
+describe('connection lost', () => {
+  it('reports it when the socket drops while the remote browser is still on the page', async () => {
+    const page = await loadContent()
+    await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    await page.closeSession(false)
+    assert.deepEqual(page.sent('session-end').map((message) => ({ ...message })), [{ type: 'session-end', limitReached: false, connectionLost: true }])
+    const state = await page.state()
+    assert.equal(state.open, false)
+    assert.equal(state.connectionLost, true)
+  })
+
+  it('keeps reporting it after the app removes the remote browser, until a new session opens', async () => {
+    const page = await loadContent()
+    const remoteBrowser = await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    await page.closeSession(false)
+    remoteBrowser.remove()
+    await flush()
+    assert.equal((await page.state()).connectionLost, true)
+    await page.openSession('exec-2')
+    assert.equal((await page.state()).connectionLost, false)
+  })
+
+  it('isn\'t reported for a clean close', async () => {
+    const page = await loadContent()
+    await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    await page.closeSession(true)
+    assert.equal((await page.state()).connectionLost, false)
+  })
+
+  it('isn\'t reported when the remote browser left the page first', async () => {
+    const page = await loadContent()
+    const remoteBrowser = await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    remoteBrowser.remove()
+    await flush()
+    await page.closeSession(false)
+    assert.equal((await page.state()).connectionLost, false)
+  })
+
+  it('stops clicking the inactivity prompt', async () => {
+    const page = await loadContent()
+    await page.showRemoteBrowser()
+    await page.openSession('exec-1')
+    await page.closeSession(false)
+    await page.showModal()
+    assert.equal(page.clicks.length, 0)
   })
 })
 
@@ -281,5 +422,49 @@ describe('user activity', () => {
     assert.equal(state.expiresAt, page.clock.now + 30 * MINUTE)
     await page.showModal()
     assert.equal(page.clicks.length, 1)
+  })
+})
+
+describe('debug logging', () => {
+  async function runSession(page) {
+    await page.openSession('exec-1')
+    await page.showModal()
+    await page.closeSession()
+    await flush()
+  }
+
+  it('writes nothing while it\'s off (the default)', async () => {
+    const page = await loadContent()
+    await runSession(page)
+    assert.deepEqual(Object.keys(page.chrome.storage.local.data).filter((key) => key.startsWith('debug')), [])
+  })
+
+  it('logs this page\'s events while it\'s on, including ones from before the setting was read', async () => {
+    const page = await loadContent({ debug: true })
+    await runSession(page)
+    const events = page.debugEvents()
+    for (const ev of ['page-start', 'socket-open', 'session-opened', 'modal-shown', 'modal-clicked', 'socket-close', 'session-closed']) {
+      assert.ok(events.includes(ev), `${ev} in ${events.join(', ')}`)
+    }
+  })
+
+  it('turns on and off without reloading the page', async () => {
+    const page = await loadContent()
+    await page.chrome.storage.local.set({ debug: true })
+    await page.openSession('exec-1')
+    assert.ok(page.debugEvents().includes('session-opened'))
+    await page.chrome.storage.local.set({ debug: false })
+    const before = page.debugEvents().length
+    await page.closeSession()
+    assert.equal(page.debugEvents().length, before)
+  })
+
+  it('logs whether a click was a retry', async () => {
+    const page = await loadContent({ debug: true })
+    await page.openSession('exec-1')
+    await page.showModal()
+    await page.runTimers()
+    const log = Object.entries(page.chrome.storage.local.data).find(([key]) => key.startsWith('debug:doc:'))[1]
+    assert.deepEqual(log.filter((entry) => entry.ev === 'modal-clicked').map((entry) => entry.retry), [false, true])
   })
 })

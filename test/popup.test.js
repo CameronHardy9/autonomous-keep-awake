@@ -6,6 +6,7 @@ import { loadInWindow, MINUTE, popupHtml, START } from './helpers/load.js'
 const NAVIGATE = 'Please navigate to the Autonomous custom flow editor to use keep-awake features.'
 const OFF = 'Off. The interactive browser will automatically disconnect after inactivity.'
 const LIMIT_REACHED = 'Limit reached. Interact with the page or reconnect to the interactive browser to continue.'
+const CONNECTION_LOST = 'Connection lost. Reconnect to the interactive browser to continue.'
 const on = (minutes) => `On. The interactive browser session will be kept alive for ${minutes} of inactivity on the page.`
 
 let pages = []
@@ -104,6 +105,13 @@ describe('session line', () => {
   it('says when the limit has been reached', async () => {
     const popup = await openPopup({ state: { ...noSession, limitReached: true, limitMinutes: 30 } })
     assert.equal(popup.session(), LIMIT_REACHED)
+  })
+
+  it('says when the connection was lost, even if the limit was also reached', async () => {
+    for (const limitReached of [false, true]) {
+      const popup = await openPopup({ state: { ...noSession, connectionLost: true, limitReached, limitMinutes: 60 } })
+      assert.equal(popup.session(), CONNECTION_LOST)
+    }
   })
 
   it('refreshes every 5 seconds', async () => {

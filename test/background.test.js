@@ -106,6 +106,7 @@ describe('sessions', () => {
       expiresAt: START + 60 * MINUTE,
       open: true,
       limitReached: false,
+      connectionLost: false,
     }
     assert.deepEqual({ ...started }, expected)
     assert.deepEqual(record(bg), expected)
@@ -215,6 +216,35 @@ describe('sessions', () => {
     assert.equal(bg.chrome.badges.get(1).text, '')
   })
 
+  it('keeps a session open when it ends and starts again at once (the app swapping connections)', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    // Make the end's write slow, so it would land after the start's without the queue.
+    const set = bg.chrome.storage.session.set
+    bg.chrome.storage.session.set = async (items) => {
+      if (Object.values(items).some((item) => item?.open === false)) await new Promise((resolve) => setTimeout(resolve, 10))
+      return set(items)
+    }
+    const ending = bg.send({ type: 'session-end', limitReached: false }, TAB)
+    const starting = bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    await Promise.all([ending, starting])
+    assert.equal(record(bg).open, true)
+    assert.equal(record(bg).startedAt, START, 'the session keeps its clock')
+    assert.equal(bg.chrome.alarmsByName.has(`expire:${TAB}`), true)
+    assert.equal(bg.chrome.badges.get(TAB).text, '60m')
+  })
+
+  it('keeps handling a tab\'s messages after one fails', async () => {
+    const bg = worker()
+    const set = bg.chrome.storage.session.set
+    bg.chrome.storage.session.set = async () => {
+      throw new Error('quota')
+    }
+    assert.equal(await bg.send({ type: 'session-start', sessionId: 'a' }, TAB), null)
+    bg.chrome.storage.session.set = set
+    assert.equal((await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)).open, true)
+  })
+
   it('ignores session messages that don\'t come from a tab, and unknown messages', async () => {
     const bg = worker()
     assert.equal(await bg.send({ type: 'session-start', sessionId: 'a' }), undefined)
@@ -251,6 +281,12 @@ describe('badge', () => {
 
   it('shows a red ! after a session ended at its limit', () => {
     const badge = badgeFor({ open: false, limitReached: true, expiresAt: 0 })
+    assert.equal(badge.text, '!')
+    assert.equal(badge.phase, phases.critical)
+  })
+
+  it('shows a red ! after a session lost its connection', () => {
+    const badge = badgeFor({ open: false, limitReached: false, connectionLost: true, expiresAt: Infinity })
     assert.equal(badge.text, '!')
     assert.equal(badge.phase, phases.critical)
   })
@@ -307,6 +343,56 @@ describe('alarms', () => {
     assert.equal(record(bg, 2).open, false, 'a closed session is kept for a reconnect')
   })
 
+  it('keeps pinging a tab that shows a connection-lost !', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    await bg.send({ type: 'session-end', limitReached: false, connectionLost: true }, TAB)
+    assert.equal(bg.chrome.badges.get(TAB).text, '!')
+    bg.chrome.onTabMessage = async () => ({ open: false })
+    await bg.chrome.alarms.fire('tick')
+    assert.equal(bg.chrome.badges.get(TAB).text, '!')
+    assert.equal(bg.chrome.alarmsByName.has('tick'), true)
+  })
+
+  it('clears a connection-lost ! when the same session reconnects', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    await bg.send({ type: 'session-end', limitReached: false, connectionLost: true }, TAB)
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    assert.equal(record(bg).connectionLost, false)
+    assert.equal(bg.chrome.badges.get(TAB).text, '60m')
+  })
+
+  it('doesn\'t bring back the badge when a session ends while the tick is pinging its tab', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    bg.chrome.onTabMessage = async () => {
+      await bg.send({ type: 'session-end', limitReached: false }, TAB)
+      return { open: true }
+    }
+    await bg.chrome.alarms.fire('tick')
+    assert.equal(bg.chrome.badges.get(TAB).text, '')
+  })
+
+  it('doesn\'t bring back the badge when a session ends while the tick is updating it', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    bg.chrome.onTabMessage = async () => ({ open: true })
+    // The session ends while the tick's last badge call is still in flight.
+    const setText = bg.chrome.action.setBadgeText
+    let ending
+    bg.chrome.action.setBadgeText = async (details) => {
+      if (!ending) {
+        ending = bg.send({ type: 'session-end', limitReached: false }, TAB)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      await setText(details)
+    }
+    await bg.chrome.alarms.fire('tick')
+    await ending
+    assert.equal(bg.chrome.badges.get(TAB).text, '')
+  })
+
   it('keeps pinging a tab that shows a limit-reached !', async () => {
     const bg = worker()
     await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
@@ -315,5 +401,36 @@ describe('alarms', () => {
     await bg.chrome.alarms.fire('tick')
     assert.equal(bg.chrome.badges.get(TAB).text, '!')
     assert.equal(bg.chrome.alarmsByName.has('tick'), true)
+  })
+})
+
+describe('debug logging', () => {
+  const debugKeys = (bg) => Object.keys(bg.chrome.storage.local.data).filter((key) => key.startsWith('debug'))
+  const events = (bg) => (bg.chrome.storage.local.data['debug:worker'] ?? []).map((entry) => entry.ev)
+
+  it('writes nothing while it\'s off (the default)', async () => {
+    const bg = worker()
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    await bg.send({ type: 'session-end', limitReached: false }, TAB)
+    await bg.chrome.alarms.fire('tick')
+    assert.deepEqual(debugKeys(bg), [])
+  })
+
+  it('logs the worker\'s events once turned on', async () => {
+    const bg = worker()
+    await bg.chrome.storage.local.set({ debug: true })
+    await bg.send({ type: 'session-start', sessionId: 'a' }, TAB)
+    await bg.send({ type: 'session-end', limitReached: false, connectionLost: true }, TAB)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    for (const ev of ['message', 'session-start', 'limit', 'badge', 'session-end']) assert.ok(events(bg).includes(ev), `${ev} in ${events(bg).join(', ')}`)
+  })
+
+  it('logs why the limit fell back', async () => {
+    const bg = loadBackground({ fetch: configResponse({ keepAwakeTimeoutMinutes: 999 }) })
+    await bg.chrome.storage.local.set({ debug: true })
+    await bg.send({ type: 'get-limit' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const entry = bg.chrome.storage.local.data['debug:worker'].find((e) => e.ev === 'limit')
+    assert.deepEqual({ minutes: entry.minutes, source: entry.source, problem: entry.problem }, { minutes: 30, source: 'fallback', problem: 'invalid value 999' })
   })
 })

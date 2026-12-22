@@ -33,14 +33,42 @@
   }
 
   // The remote browser is streamed over a WebSocket. It opens when the session connects
-  // and closes when the session ends.
+  // and closes when the session ends. wasClean is false when the connection dropped
+  // without a proper close.
+  //
+  // During a session the app can swap to a new socket, creating it before the old one
+  // closes. So each close says how many remote browser sockets are still live (counted
+  // from when each is created until it closes), and the session only ends at 0.
+  // n, afterMs, code and openForMs are for content.js's debug log.
+  let liveSockets = 0
+  let socketCount = 0
   window.WebSocket = new Proxy(window.WebSocket, {
     construct(target, args, newTarget) {
       const ws = Reflect.construct(target, args, newTarget)
       try {
         if (REMOTE_BROWSER_PATH.test(new URL(String(args[0]), location.href).pathname)) {
-          ws.addEventListener('open', () => post('remote-browser-open'))
-          ws.addEventListener('close', () => post('remote-browser-close'))
+          const n = ++socketCount
+          const createdAt = Date.now()
+          let openedAt = null
+          liveSockets++
+          ws.addEventListener('open', () => {
+            openedAt = Date.now()
+            post('remote-browser-open', { n, afterMs: openedAt - createdAt })
+          })
+          ws.addEventListener(
+            'close',
+            (event) => {
+              liveSockets--
+              post('remote-browser-close', {
+                n,
+                remaining: liveSockets,
+                wasClean: event.wasClean,
+                code: event.code,
+                openForMs: openedAt === null ? null : Date.now() - openedAt,
+              })
+            },
+            { once: true },
+          )
         }
       } catch {}
       return ws

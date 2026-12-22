@@ -14,6 +14,8 @@ The extension currently functions as such:
 
 - Does this only while a session is open, the toggle is on, and the time limit hasn't run out.
 
+- Clicks each prompt once, and again every 5 seconds only if it's still showing.
+
 ## Session detection
 
 - Detects a session starting or ending from whichever signal changes first: the session-start API call, the remote-browser connection, or the remote-browser element on the page.
@@ -21,6 +23,8 @@ The extension currently functions as such:
 - Uses the ID returned when a session starts so each new session gets a new timer.
 
 - If the same session reconnects (for example after a dropped connection), it keeps its existing timer.
+
+- If the app switches a session to a new connection, the session stays open until the last connection closes.
 
 - Clears the timer when the page is refreshed or the tab is closed.
 
@@ -50,11 +54,13 @@ The extension currently functions as such:
 
 - Shows a red `!` when the limit is reached, until a new session starts or the page reloads.
 
+- Shows a red `!` when the connection to the interactive browser drops while the page still shows it as connected, until a new session starts or the page reloads.
+
 ## Popup
 
 - Shows an on/off toggle, saved across browser restarts and on by default.
 
-- Shows the session status: "No active session", "N min left", or "Limit reached…".
+- Shows the session status: "No active session", "N min left", "Limit reached…", or "Connection lost…".
 
 - Explains what the extension does and includes the current limit in minutes.
 
@@ -67,6 +73,16 @@ The extension currently functions as such:
 - Only watches the page's network traffic and never changes it.
 
 - Sends no cookies with the config request and gives up on it after 5 seconds.
+
+## Debug log
+
+Off by default, and not linked from the extension. To capture a log while looking into a problem:
+
+1. Find the extension's ID on `chrome://extensions`, then open `chrome-extension://<ID>/debug.html`.
+2. Click "Turn on", then repeat the problem. Tabs that are already open start logging right away.
+3. Click "Copy all" and paste the log wherever it's needed. Click "Turn off" when done.
+
+The log records what the extension sees in Autonomous tabs (sessions, prompts, connections, timers). It stays on that computer and is never sent anywhere. Page logs are deleted after 3 days, and only the 5 most recent are kept. "Clear logs" deletes them all.
 
 ## Install
 

@@ -38,7 +38,9 @@ async function renderSession() {
   elsewhereMessage.hidden = onEditor
   if (!onEditor) return
 
-  if (state.limitReached) {
+  if (state.connectionLost) {
+    sessionLine.textContent = 'Connection lost. Reconnect to the interactive browser to continue.'
+  } else if (state.limitReached) {
     sessionLine.textContent = 'Limit reached. Interact with the page or reconnect to the interactive browser to continue.'
   } else if (!state.open) {
     sessionLine.textContent = 'No active session'

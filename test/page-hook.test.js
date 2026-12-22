@@ -129,12 +129,68 @@ describe('remote browser connection', () => {
     assert.deepEqual(page.types(), ['remote-browser-open', 'remote-browser-close'])
   })
 
+  it('says whether the socket closed cleanly', () => {
+    const page = loadHook()
+    const closeWith = (wasClean) => {
+      const socket = new page.window.WebSocket(SOCKET_URL)
+      socket.dispatchEvent(Object.assign(new Event('close'), { wasClean }))
+    }
+    closeWith(true)
+    closeWith(false)
+    assert.deepEqual(page.posts.map(({ data }) => data.wasClean), [true, false])
+  })
+
+  it('says how many remote browser sockets are still live when one closes (the app swapping sockets)', () => {
+    const page = loadHook()
+    const first = new page.window.WebSocket(SOCKET_URL)
+    first.dispatchEvent(new Event('open'))
+    const second = new page.window.WebSocket(SOCKET_URL) // created before the first closes
+    first.dispatchEvent(Object.assign(new Event('close'), { wasClean: true }))
+    second.dispatchEvent(new Event('open'))
+    second.dispatchEvent(Object.assign(new Event('close'), { wasClean: false }))
+    const closes = page.posts.filter(({ data }) => data.type === 'remote-browser-close').map(({ data }) => [data.n, data.remaining])
+    assert.deepEqual(closes, [[1, 1], [2, 0]])
+  })
+
+  it('counts a socket as live from when it\'s created, even if it opens after the old one closes', () => {
+    const page = loadHook()
+    const first = new page.window.WebSocket(SOCKET_URL)
+    first.dispatchEvent(new Event('open'))
+    const second = new page.window.WebSocket(SOCKET_URL)
+    second.dispatchEvent(new Event('open'))
+    first.dispatchEvent(new Event('close'))
+    assert.equal(page.posts.at(-1).data.remaining, 1)
+  })
+
+  it('adds details for the debug log', () => {
+    const page = loadHook()
+    const socket = new page.window.WebSocket(SOCKET_URL)
+    page.clock.now += 100
+    socket.dispatchEvent(new Event('open'))
+    page.clock.now += 1800_000
+    socket.dispatchEvent(Object.assign(new Event('close'), { wasClean: false, code: 1006 }))
+    const [open, close] = page.posts.map(({ data }) => ({ ...data }))
+    assert.deepEqual(open, { [TAG]: true, type: 'remote-browser-open', n: 1, afterMs: 100 })
+    assert.deepEqual(close, { [TAG]: true, type: 'remote-browser-close', n: 1, remaining: 0, wasClean: false, code: 1006, openForMs: 1800_000 })
+  })
+
+  it('reports a close after a socket that never connected', () => {
+    const page = loadHook()
+    new page.window.WebSocket(SOCKET_URL).dispatchEvent(new Event('close'))
+    assert.deepEqual(page.types(), ['remote-browser-close'])
+    assert.equal(page.posts[0].data.openForMs, null)
+  })
+
   it('ignores other sockets', () => {
     const page = loadHook()
     const socket = new page.window.WebSocket('wss://stream.example.test/notifications')
     socket.dispatchEvent(new Event('open'))
     socket.dispatchEvent(new Event('close'))
     assert.deepEqual(page.posts, [])
+    const remote = new page.window.WebSocket(SOCKET_URL)
+    new page.window.WebSocket('wss://stream.example.test/notifications')
+    remote.dispatchEvent(new Event('close'))
+    assert.equal(page.posts.at(-1).data.remaining, 0, 'other sockets don\'t count as remote browser sockets')
   })
 
   it('leaves sockets working as the app expects', () => {

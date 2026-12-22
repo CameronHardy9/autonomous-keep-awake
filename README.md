@@ -74,6 +74,17 @@ The extension currently functions as such:
 
 - Sends no cookies with the config request and gives up on it after 5 seconds.
 
+## Permissions
+
+Every permission and site the extension asks for, and why. CI checks that each one in `src/manifest.json` is listed here with a reason.
+
+| Permission or site | Why the extension needs it |
+|--------------------|----------------------------|
+| `storage` | Remembers the on/off toggle, keeps each tab's session timer while the browser is open, and stores the debug log on this computer when it's turned on |
+| `alarms` | Turns the badge to `!` when a session's time limit runs out, and refreshes the minutes left on the badge once a minute |
+| `https://applitools.com/docs/config/extension/*` | Fetches the time limit set by Applitools, without sending cookies |
+| `*://*.applitools.com/*` | Runs on Autonomous pages to detect the Interactive Browser session and click "Continue" on the inactivity prompt. Dedicated Autonomous hosts can't be matched more narrowly, so the extension checks the hostname and does nothing on other Applitools sites |
+
 ## Debug log
 
 Off by default, and not linked from the extension. To capture a log while looking into a problem:
@@ -87,18 +98,18 @@ The log records what the extension sees in Autonomous tabs (sessions, prompts, c
 ## Install
 
 1. Open `chrome://extensions` and turn on Developer mode.
-2. Click "Load unpacked" and select the `extension` folder in this repo.
+2. Click "Load unpacked" and select the `src` folder in this repo.
 3. Refresh any open Autonomous tabs.
 
 ## Development
 
-The extension is everything in `extension/`, with no build step. The rest of the repo is tests and CI.
+The extension is everything in `src/`, with no build step. The rest of the repo is tests and CI.
 
 - Run the tests with Node 22.22 or later (`.nvmrc` pins 24): `npm ci`, then `npm test`.
 - Tests run on every pull request and every push to `main`.
-- A pull request that changes `extension/` must also raise `version` in `extension/manifest.json`. Check with `npm run check-version`.
-- `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `extension/`.
+- A pull request that changes `src/` must also raise `version` in `src/manifest.json`. Check with `npm run check-version`.
+- `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `src/`.
 
 ## Releases
 
-When a new version in `extension/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.
+When a new version in `src/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.

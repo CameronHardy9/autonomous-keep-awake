@@ -107,9 +107,9 @@ The extension is everything in `src/`, with no build step. The rest of the repo 
 
 - Run the tests with Node 22.22 or later (`.nvmrc` pins 24): `npm ci`, then `npm test`.
 - Tests run on every pull request and every push to `main`.
-- A pull request that changes `src/` must also raise `version` in `src/manifest.json`. Check with `npm run check-version`.
+- Don't raise `version` in `src/manifest.json` yourself. The release request does it.
 - `npm run package` builds the zip for the Chrome Web Store in `dist/`, from the contents of `src/`.
 
 ## Releases
 
-When a new version in `src/manifest.json` reaches `main`, the Release workflow runs the tests, tags the commit `v<version>`, and publishes a GitHub release with the extension zip attached. Download the zip from the [releases page](https://github.com/CameronHardy9/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.
+Request a release on the FDE Hub. That opens a "Release vX.Y.Z" pull request with the version raised. Once an FDE reviewer approves it, it's tested, tagged and published by itself, with the extension zip attached. Download the zip from the [releases page](https://github.com/applitools/autonomous-keep-awake/releases) to load it unpacked or upload it to the Chrome Web Store.

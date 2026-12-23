@@ -8,7 +8,6 @@
   },
   "scripts": {
     "test": "node --test \"test/**/*.test.js\"",
-    "check-version": "node scripts/check-version.js",
     "package": "bash scripts/package.sh"
   },
   "devDependencies": {
